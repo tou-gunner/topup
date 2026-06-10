@@ -1,0 +1,116 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ─── Game ────────────────────────────────────────────
+
+model Game {
+  id        String   @id @default(uuid())
+  name      String
+  slug      String   @unique
+  icon      String?
+  banner    String?
+  provider  String   @default("codashop")
+  status    String   @default("ACTIVE")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  products GameProduct[]
+  orders   Order[]
+
+  @@map("games")
+}
+
+model GameProduct {
+  id                String   @id @default(uuid())
+  gameId            String
+  name              String
+  denomination      String
+  price             Int      // stored as cents
+  providerProductId String
+  status            String   @default("ACTIVE")
+  sortOrder         Int      @default(0)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  game   Game    @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  orders Order[]
+
+  @@map("game_products")
+}
+
+// ─── Order ───────────────────────────────────────────
+
+model Order {
+  id           String   @id @default(uuid())
+  orderNumber  String   @unique
+  gameId       String
+  productId    String
+  playerId     String
+  serverId     String?
+  playerName   String?
+  amount       Int      // stored as cents
+  status       String   @default("PENDING_PAYMENT")
+  rejectReason String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  game        Game         @relation(fields: [gameId], references: [id])
+  product     GameProduct  @relation(fields: [productId], references: [id])
+  paymentSlip PaymentSlip?
+  topUpLogs   TopUpLog[]
+
+  @@index([status])
+  @@index([createdAt])
+  @@map("orders")
+}
+
+// ─── Payment ─────────────────────────────────────────
+
+model PaymentSlip {
+  id          String   @id @default(uuid())
+  orderId     String   @unique
+  imageUrl    String
+  bankRef     String?
+  submittedAt DateTime @default(now())
+  status      String   @default("PENDING")
+  reviewedAt  DateTime?
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@map("payment_slips")
+}
+
+// ─── Top-Up ──────────────────────────────────────────
+
+model TopUpLog {
+  id          String   @id @default(uuid())
+  orderId     String
+  provider    String
+  request     String   @db.Text
+  response    String   @db.Text
+  status      String   @default("PENDING")
+  processedAt DateTime @default(now())
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@map("topup_logs")
+}
+
+// ─── Auth ────────────────────────────────────────────
+
+model AdminUser {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  passwordHash String
+  role         String   @default("ADMIN")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@map("admin_users")
+}
